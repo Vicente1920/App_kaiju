@@ -148,6 +148,50 @@ class InventarioViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    fun actualizarProducto(producto: ProductoRequest) {
+        viewModelScope.launch {
+            try {
+                repositorio.actualizarProductoEnServidor(producto)
+                _mensaje.value = "Producto actualizado"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: HttpException) {
+                _mensaje.value = when (e.code()) {
+                    400 -> "Revisa los datos del producto"
+                    404 -> "No se encontró el producto"
+                    else -> "El servidor no pudo actualizar el producto"
+                }
+            } catch (e: IOException) {
+                _mensaje.value =
+                    "Sin conexión con el servidor; el producto no se actualizó"
+            } catch (e: Exception) {
+                _mensaje.value = "Error inesperado al actualizar el producto"
+            }
+        }
+    }
+
+    fun eliminarProducto(codigo: String) {
+        viewModelScope.launch {
+            try {
+                repositorio.eliminarProductoEnServidor(codigo)
+                _mensaje.value = "Producto eliminado"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: HttpException) {
+                _mensaje.value = when (e.code()) {
+                    404 -> "No se encontró el producto"
+                    409 -> "No se puede eliminar: el producto tiene movimientos asociados"
+                    else -> "El servidor no pudo eliminar el producto"
+                }
+            } catch (e: IOException) {
+                _mensaje.value =
+                    "Sin conexión con el servidor; el producto no se eliminó"
+            } catch (e: Exception) {
+                _mensaje.value = "Error inesperado al eliminar el producto"
+            }
+        }
+    }
+
     // Traduce errores técnicos a mensajes que entienda el usuario.
     private fun textoDeError(e: Exception): String = when {
         e is HttpException && e.code() == 409 ->

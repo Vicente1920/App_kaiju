@@ -57,12 +57,16 @@ fun InventarioScreen(
     productos: List<Producto>,
     onProductoClick: (Producto) -> Unit,
     onCrearProducto: (ProductoRequest) -> Unit = {},
+    onActualizarProducto: (ProductoRequest) -> Unit = {},
+    onEliminarProducto: (String) -> Unit = {},
     mensajeServidor: String? = null,
     onMensajeMostrado: () -> Unit = {}
 ) {
     var busqueda by rememberSaveable { mutableStateOf("") }
     var filtro by rememberSaveable { mutableStateOf("Todos") }
     var mostrarFormulario by rememberSaveable { mutableStateOf(false) }
+    var codigoEditando by rememberSaveable { mutableStateOf<String?>(null) }
+    var codigoPendienteEliminar by rememberSaveable { mutableStateOf<String?>(null) }
 
     var codigo by rememberSaveable { mutableStateOf("") }
     var nombre by rememberSaveable { mutableStateOf("") }
@@ -79,15 +83,22 @@ fun InventarioScreen(
 
     LaunchedEffect(mensajeServidor) {
         if (!mensajeServidor.isNullOrBlank()) {
-            esConfirmacion = mensajeServidor == "Producto registrado"
-            mensajeVisible = if (esConfirmacion) {
-                "Producto agregado al inventario"
-            } else {
-                mensajeServidor
+            esConfirmacion = mensajeServidor in setOf(
+                "Producto registrado",
+                "Producto actualizado",
+                "Producto eliminado"
+            )
+
+            mensajeVisible = when (mensajeServidor) {
+                "Producto registrado" -> "Producto agregado al inventario"
+                "Producto actualizado" -> "Producto actualizado"
+                "Producto eliminado" -> "Producto eliminado"
+                else -> mensajeServidor
             }
 
             if (esConfirmacion) {
                 mostrarFormulario = false
+                codigoEditando = null
                 codigo = ""
                 nombre = ""
                 categoria = ""
@@ -164,6 +175,16 @@ fun InventarioScreen(
 
             Button(
                 onClick = {
+                    codigoEditando = null
+                    codigo = ""
+                    nombre = ""
+                    categoria = ""
+                    precio = ""
+                    stock = ""
+                    stockMinimo = ""
+                    talla = ""
+                    color = ""
+                    modelo = ""
                     mensajeVisible = null
                     mostrarFormulario = true
                 },
@@ -220,7 +241,25 @@ fun InventarioScreen(
                 items(filtrados) { producto ->
                     TarjetaProducto(
                         producto = producto,
-                        onClick = { onProductoClick(producto) }
+                        onClick = { onProductoClick(producto) },
+                        onEditar = {
+                            codigoEditando = producto.codigo
+                            codigo = producto.codigo
+                            nombre = producto.nombre
+                            categoria = producto.categoria
+                            precio = producto.precio.toString()
+                            stock = producto.stock.toString()
+                            stockMinimo = producto.stockMinimo.toString()
+                            talla = producto.talla.orEmpty()
+                            color = producto.color.orEmpty()
+                            modelo = producto.modelo.orEmpty()
+                            mensajeVisible = null
+                            mostrarFormulario = true
+                        },
+                        onEliminar = {
+                            codigoPendienteEliminar = producto.codigo
+                            mensajeVisible = null
+                        }
                     )
                 }
             }
@@ -229,9 +268,18 @@ fun InventarioScreen(
 
     if (mostrarFormulario) {
         AlertDialog(
-            onDismissRequest = { mostrarFormulario = false },
+            onDismissRequest = {
+                mostrarFormulario = false
+                codigoEditando = null
+            },
             title = {
-                Text("Agregar producto")
+                Text(
+                    if (codigoEditando == null) {
+                        "Agregar producto"
+                    } else {
+                        "Editar producto"
+                    }
+                )
             },
             text = {
                 Column(
@@ -244,6 +292,7 @@ fun InventarioScreen(
                         value = codigo,
                         onValueChange = { codigo = it },
                         label = { Text("Código") },
+                        readOnly = codigoEditando != null,
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -350,28 +399,84 @@ fun InventarioScreen(
                         } else {
                             mensajeVisible = null
 
-                            onCrearProducto(
-                                ProductoRequest(
-                                    codigo = codigo.trim(),
-                                    nombre = nombre.trim(),
-                                    categoria = categoria.trim(),
-                                    precio = precioNumero,
-                                    stock = stockNumero,
-                                    stockMinimo = stockMinimoNumero,
-                                    talla = talla.trim().ifBlank { null },
-                                    color = color.trim().ifBlank { null },
-                                    modelo = modelo.trim().ifBlank { null }
-                                )
+                            val solicitud = ProductoRequest(
+                                codigo = codigo.trim(),
+                                nombre = nombre.trim(),
+                                categoria = categoria.trim(),
+                                precio = precioNumero,
+                                stock = stockNumero,
+                                stockMinimo = stockMinimoNumero,
+                                talla = talla.trim().ifBlank { null },
+                                color = color.trim().ifBlank { null },
+                                modelo = modelo.trim().ifBlank { null }
                             )
+
+                            if (codigoEditando == null) {
+                                onCrearProducto(solicitud)
+                            } else {
+                                onActualizarProducto(solicitud)
+                            }
                         }
                     }
                 ) {
-                    Text("Guardar")
+                    Text(
+                        if (codigoEditando == null) {
+                            "Guardar"
+                        } else {
+                            "Guardar cambios"
+                        }
+                    )
                 }
             },
             dismissButton = {
                 TextButton(
-                    onClick = { mostrarFormulario = false }
+                    onClick = {
+                        mostrarFormulario = false
+                        codigoEditando = null
+                    }
+                ) {
+                    Text("Cancelar")
+                }
+            }
+        )
+    }
+
+    val productoAEliminar = productos.firstOrNull {
+        it.codigo == codigoPendienteEliminar
+    }
+
+    productoAEliminar?.let { producto ->
+        AlertDialog(
+            onDismissRequest = {
+                codigoPendienteEliminar = null
+            },
+            title = {
+                Text("Eliminar producto")
+            },
+            text = {
+                Text(
+                    "¿Quieres eliminar ${producto.nombre}? " +
+                            "Si tiene movimientos asociados, el servidor rechazará la eliminación."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onEliminarProducto(producto.codigo)
+                        codigoPendienteEliminar = null
+                    }
+                ) {
+                    Text(
+                        "Eliminar",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        codigoPendienteEliminar = null
+                    }
                 ) {
                     Text("Cancelar")
                 }
@@ -383,46 +488,66 @@ fun InventarioScreen(
 @Composable
 fun TarjetaProducto(
     producto: Producto,
-    onClick: () -> Unit = {}
+    onClick: () -> Unit = {},
+    onEditar: () -> Unit = {},
+    onEliminar: () -> Unit = {}
 ) {
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
         colors = CardDefaults.cardColors(
             containerColor = Color.White
         )
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(
-                modifier = Modifier.weight(1f)
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onClick)
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = producto.nombre,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "${producto.codigo} · ${producto.categoria} · $${producto.precio.toInt()}",
-                    style = MaterialTheme.typography.bodyMedium
-                )
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = producto.nombre,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "${producto.codigo} · ${producto.categoria} · $${producto.precio.toInt()}",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.End
+                ) {
+                    Text(
+                        text = "${producto.stock}",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    EtiquetaEstado(producto)
+                }
             }
 
-            Column(
-                horizontalAlignment = Alignment.End
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.End
             ) {
-                Text(
-                    text = "${producto.stock}",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                EtiquetaEstado(producto)
+                TextButton(onClick = onEditar) {
+                    Text("Editar")
+                }
+
+                TextButton(onClick = onEliminar) {
+                    Text(
+                        "Eliminar",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             }
         }
     }

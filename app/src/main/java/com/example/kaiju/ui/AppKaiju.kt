@@ -145,14 +145,20 @@ fun AppKaiju() {
                                 seleccionada = 2   // salta a la pestaña Movimientos
                             }
                         )
-                        1 -> InventarioScreen(
-                            productos = productos,
-                            onProductoClick = { codigoAbierto = it.codigo },
-                            onCrearProducto = { producto ->
-                                viewModel.crearProducto(producto)
-                            },
-                            mensajeServidor = mensaje,
-                            onMensajeMostrado = { viewModel.limpiarMensaje() }
+1 -> InventarioScreen(
+    productos = productos,
+    onProductoClick = { codigoAbierto = it.codigo },
+    onCrearProducto = { producto ->
+        viewModel.crearProducto(producto)
+    },
+    onActualizarProducto = { producto ->
+        viewModel.actualizarProducto(producto)
+    },
+    onEliminarProducto = { codigo ->
+        viewModel.eliminarProducto(codigo)
+    },
+    mensajeServidor = mensaje,
+    onMensajeMostrado = { viewModel.limpiarMensaje() }
                         )
                         2 -> MovimientosScreen(
                             productos = productos,

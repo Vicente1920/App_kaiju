@@ -1,8 +1,10 @@
 package com.kaiju.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -90,6 +92,63 @@ class ProductoApiIntegrationTest {
                 .andExpect(status().isBadRequest());
 
         assertEquals(0, productoRepository.count());
+    }
+
+    @Test
+    void actualizarProductoDevuelve200YGuardaCambios() throws Exception {
+        mockMvc.perform(post("/api/productos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonProducto()))
+                .andExpect(status().isCreated());
+
+        String productoActualizado = jsonProducto()
+                .replace("\"nombre\":\"Producto de prueba\"",
+                        "\"nombre\":\"Producto actualizado\"")
+                .replace("\"precio\":1000", "\"precio\":1500")
+                .replace("\"stock\":5", "\"stock\":8");
+
+        mockMvc.perform(put("/api/productos/KJ-TEST")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(productoActualizado))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.codigo").value("KJ-TEST"))
+                .andExpect(jsonPath("$.nombre").value("Producto actualizado"))
+                .andExpect(jsonPath("$.precio").value(1500))
+                .andExpect(jsonPath("$.stock").value(8));
+    }
+
+    @Test
+    void eliminarProductoSinMovimientosDevuelve204() throws Exception {
+        mockMvc.perform(post("/api/productos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonProducto()))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(delete("/api/productos/KJ-TEST"))
+                .andExpect(status().isNoContent());
+
+        assertEquals(0, productoRepository.count());
+    }
+
+    @Test
+    void eliminarProductoConMovimientosDevuelve409() throws Exception {
+        mockMvc.perform(post("/api/productos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonProducto()))
+                .andExpect(status().isCreated());
+
+        Movimiento movimiento = new Movimiento(
+                "KJ-TEST",
+                "ENTRADA",
+                1,
+                "Movimiento de prueba"
+        );
+        movimientoRepository.saveAndFlush(movimiento);
+
+        mockMvc.perform(delete("/api/productos/KJ-TEST"))
+                .andExpect(status().isConflict());
+
+        assertEquals(1, productoRepository.count());
     }
 
     private String jsonProducto() {

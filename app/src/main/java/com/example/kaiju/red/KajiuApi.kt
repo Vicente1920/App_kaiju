@@ -3,8 +3,11 @@ package com.example.kaiju.red
 import com.example.kaiju.model.Movimiento
 import com.example.kaiju.model.Producto
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.PUT
+import retrofit2.http.Path
 
 interface ProductosApi {
     @GET("api/productos")
@@ -12,6 +15,15 @@ interface ProductosApi {
 
     @POST("api/productos")
     suspend fun crear(@Body producto: ProductoRequest): Producto
+
+    @PUT("api/productos/{codigo}")
+    suspend fun actualizar(
+        @Path("codigo") codigo: String,
+        @Body producto: ProductoRequest
+    ): Producto
+
+    @DELETE("api/productos/{codigo}")
+    suspend fun eliminar(@Path("codigo") codigo: String)
 }
 
 interface MovimientosApi {
