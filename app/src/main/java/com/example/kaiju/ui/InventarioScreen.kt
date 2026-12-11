@@ -247,7 +247,7 @@ fun InventarioScreen(
                             codigo = producto.codigo
                             nombre = producto.nombre
                             categoria = producto.categoria
-                            precio = producto.precio.toString()
+                            precio = producto.precio.toInt().toString()
                             stock = producto.stock.toString()
                             stockMinimo = producto.stockMinimo.toString()
                             talla = producto.talla.orEmpty()
