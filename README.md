@@ -44,7 +44,7 @@ La aplicación Android consume la API REST de Spring Boot. El backend valida las
 
 **Persistencia y servicios externos:** PostgreSQL para los datos del proyecto, H2 para las pruebas del backend y [QuickChart](https://quickchart.io/ ) para generar gráficos.
 
-**Despliegue de prueba:** AWS EC2. PM2 administra el microservicio Spring Boot; Node.js se conserva como respaldo durante la validación de la migración.
+**Despliegue de prueba:** AWS EC2. PM2 administra el microservicio Spring Boot en el puerto 3001.
 
 ## API REST
 
@@ -175,7 +175,7 @@ La clave `.jks` y sus contraseñas son privadas y no deben compartirse ni subirs
 
 ## Despliegue y seguridad
 
-En el entorno de prueba, Spring Boot escucha en el puerto `3001` y Node.js permanece en `3000` como respaldo. El acceso al puerto de la API se restringe en el Security Group de AWS a las IP autorizadas para las pruebas o demostraciones.
+En el entorno de prueba, Spring Boot escucha en el puerto `3001`. El acceso externo se administra mediante las reglas del Security Group de AWS.
 
 El puerto `5432` de PostgreSQL no debe exponerse a Internet. El despliegue académico usa HTTP y no incluye autenticación de usuarios; no debe considerarse una configuración de producción.
 
@@ -183,7 +183,7 @@ El puerto `5432` de PostgreSQL no debe exponerse a Internet. El despliegue acad�
 
 - Las pruebas del backend Spring Boot finalizaron correctamente con Maven.
 - Las pruebas de Android finalizaron correctamente con Gradle.
-- Los endpoints de salud de Spring Boot y Node.js respondieron correctamente.
+- El endpoint de salud de Spring Boot respondió correctamente con HTTP 200.
 - Se comprobó la lectura de productos y movimientos desde Spring Boot.
 - La APK release firmada se instaló y mostró el inventario conectándose a Spring Boot.
 
