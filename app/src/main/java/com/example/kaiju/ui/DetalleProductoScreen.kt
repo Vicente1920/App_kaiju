@@ -1,5 +1,9 @@
 package com.example.kaiju.ui
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
 import java.time.Instant
@@ -222,10 +226,19 @@ fun DetalleProductoScreen(
                                 Image(
                                     bitmap = fotoProducto.asImageBitmap(),
                                     contentDescription = "Foto del producto",
+                                    contentScale = ContentScale.Crop,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(180.dp)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .border(
+                                            width = 2.dp,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            shape = RoundedCornerShape(16.dp)
+                                        )
                                 )
+
+                                Spacer(modifier = Modifier.height(8.dp))
 
                                 Text(
                                     text = "Foto capturada correctamente",
@@ -234,8 +247,6 @@ fun DetalleProductoScreen(
                             } else {
                                 Text("Todavía no hay una foto")
                             }
-
-                            Spacer(modifier = Modifier.height(8.dp))
 
                             Button(
                                 onClick = {
