@@ -37,6 +37,7 @@ android {
 }
 
 dependencies {
+
     implementation("io.coil-kt:coil-compose:2.7.0")
 
     implementation(libs.retrofit)
@@ -61,6 +62,8 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
     testImplementation("junit:junit:4.13.2")
+    testImplementation("io.mockk:mockk:1.13.17")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
 
 
     androidTestImplementation(platform(libs.androidx.compose.bom))
