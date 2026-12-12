@@ -49,6 +49,12 @@ import com.example.kaiju.ui.theme.DisponibleFondo
 import com.example.kaiju.ui.theme.DisponibleTexto
 import com.example.kaiju.ui.theme.StockBajoFondo
 import com.example.kaiju.ui.theme.StockBajoTexto
+import com.example.kaiju.validacion.validarCategoria
+import com.example.kaiju.validacion.validarCodigo
+import com.example.kaiju.validacion.validarNombre
+import com.example.kaiju.validacion.validarPrecio
+import com.example.kaiju.validacion.validarStock
+import com.example.kaiju.validacion.validarStockMinimo
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,6 +74,7 @@ fun InventarioScreen(
     var codigoEditando by rememberSaveable { mutableStateOf<String?>(null) }
     var codigoPendienteEliminar by rememberSaveable { mutableStateOf<String?>(null) }
 
+    // Campos del formulario
     var codigo by rememberSaveable { mutableStateOf("") }
     var nombre by rememberSaveable { mutableStateOf("") }
     var categoria by rememberSaveable { mutableStateOf("") }
@@ -78,8 +85,26 @@ fun InventarioScreen(
     var color by rememberSaveable { mutableStateOf("") }
     var modelo by rememberSaveable { mutableStateOf("") }
 
+    // Error de cada campo obligatorio (null = el campo está bien).
+    // El texto del error lo decide la capa de validación, no la pantalla.
+    var errorCodigo by rememberSaveable { mutableStateOf<String?>(null) }
+    var errorNombre by rememberSaveable { mutableStateOf<String?>(null) }
+    var errorCategoria by rememberSaveable { mutableStateOf<String?>(null) }
+    var errorPrecio by rememberSaveable { mutableStateOf<String?>(null) }
+    var errorStock by rememberSaveable { mutableStateOf<String?>(null) }
+    var errorStockMinimo by rememberSaveable { mutableStateOf<String?>(null) }
+
     var mensajeVisible by rememberSaveable { mutableStateOf<String?>(null) }
     var esConfirmacion by rememberSaveable { mutableStateOf(false) }
+
+    val limpiarErrores = {
+        errorCodigo = null
+        errorNombre = null
+        errorCategoria = null
+        errorPrecio = null
+        errorStock = null
+        errorStockMinimo = null
+    }
 
     LaunchedEffect(mensajeServidor) {
         if (!mensajeServidor.isNullOrBlank()) {
@@ -108,6 +133,7 @@ fun InventarioScreen(
                 talla = ""
                 color = ""
                 modelo = ""
+                limpiarErrores()
             }
 
             delay(3500)
@@ -185,6 +211,7 @@ fun InventarioScreen(
                     talla = ""
                     color = ""
                     modelo = ""
+                    limpiarErrores()
                     mensajeVisible = null
                     mostrarFormulario = true
                 },
@@ -253,6 +280,7 @@ fun InventarioScreen(
                             talla = producto.talla.orEmpty()
                             color = producto.color.orEmpty()
                             modelo = producto.modelo.orEmpty()
+                            limpiarErrores()
                             mensajeVisible = null
                             mostrarFormulario = true
                         },
@@ -271,6 +299,7 @@ fun InventarioScreen(
             onDismissRequest = {
                 mostrarFormulario = false
                 codigoEditando = null
+                limpiarErrores()
             },
             title = {
                 Text(
@@ -290,62 +319,93 @@ fun InventarioScreen(
                 ) {
                     OutlinedTextField(
                         value = codigo,
-                        onValueChange = { codigo = it },
+                        onValueChange = {
+                            codigo = it
+                            errorCodigo = null
+                        },
                         label = { Text("Código") },
+                        isError = errorCodigo != null,
                         readOnly = codigoEditando != null,
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    MensajeError(errorCodigo)
 
                     OutlinedTextField(
                         value = nombre,
-                        onValueChange = { nombre = it },
+                        onValueChange = {
+                            nombre = it
+                            errorNombre = null
+                        },
                         label = { Text("Nombre") },
+                        isError = errorNombre != null,
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    MensajeError(errorNombre)
 
                     OutlinedTextField(
                         value = categoria,
-                        onValueChange = { categoria = it },
+                        onValueChange = {
+                            categoria = it
+                            errorCategoria = null
+                        },
                         label = { Text("Categoría") },
+                        isError = errorCategoria != null,
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    MensajeError(errorCategoria)
 
                     OutlinedTextField(
                         value = precio,
-                        onValueChange = { precio = it.filter(Char::isDigit) },
+                        onValueChange = {
+                            precio = it.filter(Char::isDigit)
+                            errorPrecio = null
+                        },
                         label = { Text("Precio en pesos") },
+                        isError = errorPrecio != null,
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Number
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
+                    MensajeError(errorPrecio)
 
                     OutlinedTextField(
                         value = stock,
-                        onValueChange = { stock = it.filter(Char::isDigit) },
+                        onValueChange = {
+                            stock = it.filter(Char::isDigit)
+                            errorStock = null
+                        },
                         label = { Text("Stock inicial") },
+                        isError = errorStock != null,
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Number
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
+                    MensajeError(errorStock)
 
                     OutlinedTextField(
                         value = stockMinimo,
-                        onValueChange = { stockMinimo = it.filter(Char::isDigit) },
+                        onValueChange = {
+                            stockMinimo = it.filter(Char::isDigit)
+                            errorStockMinimo = null
+                        },
                         label = { Text("Stock mínimo") },
+                        isError = errorStockMinimo != null,
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Number
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
+                    MensajeError(errorStockMinimo)
 
+                    // Campos opcionales: no se validan
                     OutlinedTextField(
                         value = talla,
                         onValueChange = { talla = it },
@@ -370,6 +430,7 @@ fun InventarioScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
 
+                    // Errores que vienen del servidor (código duplicado, sin conexión, etc.)
                     if (!mensajeVisible.isNullOrBlank() && !esConfirmacion) {
                         Text(
                             text = mensajeVisible.orEmpty(),
@@ -381,31 +442,34 @@ fun InventarioScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val precioNumero = precio.toIntOrNull()
-                        val stockNumero = stock.toIntOrNull()
-                        val stockMinimoNumero = stockMinimo.toIntOrNull()
+                        // La pantalla solo pregunta; las reglas viven en validacion/
+                        errorCodigo = validarCodigo(codigo)
+                        errorNombre = validarNombre(nombre)
+                        errorCategoria = validarCategoria(categoria)
+                        errorPrecio = validarPrecio(precio)
+                        errorStock = validarStock(stock)
+                        errorStockMinimo = validarStockMinimo(stockMinimo)
 
-                        if (
-                            codigo.isBlank() ||
-                            nombre.isBlank() ||
-                            categoria.isBlank() ||
-                            precioNumero == null ||
-                            stockNumero == null ||
-                            stockMinimoNumero == null
-                        ) {
-                            esConfirmacion = false
-                            mensajeVisible =
-                                "Completa código, nombre, categoría, precio, stock y stock mínimo."
-                        } else {
+                        val hayErrores = listOf(
+                            errorCodigo,
+                            errorNombre,
+                            errorCategoria,
+                            errorPrecio,
+                            errorStock,
+                            errorStockMinimo
+                        ).any { it != null }
+
+                        if (!hayErrores) {
                             mensajeVisible = null
 
+                            // toInt() es seguro: la validación ya comprobó que son números
                             val solicitud = ProductoRequest(
                                 codigo = codigo.trim(),
                                 nombre = nombre.trim(),
                                 categoria = categoria.trim(),
-                                precio = precioNumero,
-                                stock = stockNumero,
-                                stockMinimo = stockMinimoNumero,
+                                precio = precio.toInt(),
+                                stock = stock.toInt(),
+                                stockMinimo = stockMinimo.toInt(),
                                 talla = talla.trim().ifBlank { null },
                                 color = color.trim().ifBlank { null },
                                 modelo = modelo.trim().ifBlank { null }
@@ -433,6 +497,7 @@ fun InventarioScreen(
                     onClick = {
                         mostrarFormulario = false
                         codigoEditando = null
+                        limpiarErrores()
                     }
                 ) {
                     Text("Cancelar")
