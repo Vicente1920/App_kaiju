@@ -2,6 +2,7 @@ package com.example.kaiju.viewmodel
 
 import android.app.Application
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.kaiju.data.InventarioRepository
@@ -13,14 +14,19 @@ import com.example.kaiju.notificaciones.avisarStockBajo
 import com.example.kaiju.red.ProductoRequest
 import com.example.kaiju.validacion.stockResultante
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import retrofit2.HttpException
+import java.io.File
 import java.io.IOException
+import java.net.URLDecoder
+import java.net.URLEncoder
 
 class InventarioViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -35,9 +41,16 @@ class InventarioViewModel(application: Application) : AndroidViewModel(applicati
     val movimientos: StateFlow<List<Movimiento>> = repositorio.movimientos
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    // Fotos por código de producto; se mantienen en memoria.
+    // Las fotos se muestran desde memoria y además se guardan como archivo
+    // en el almacenamiento interno (privado de la app), una por producto.
+    private val carpetaFotos = File(application.filesDir, "fotos")
+
     private val _fotos = MutableStateFlow<Map<String, Bitmap>>(emptyMap())
     val fotos: StateFlow<Map<String, Bitmap>> = _fotos.asStateFlow()
+
+    // El código se codifica para que cualquier carácter sea válido en un nombre de archivo.
+    private fun nombreArchivoFoto(codigo: String): String =
+        URLEncoder.encode(codigo, "UTF-8") + ".jpg"
 
     // Mensajes para el usuario. null = no hay nada que mostrar.
     private val _mensaje = MutableStateFlow<String?>(null)
@@ -48,6 +61,9 @@ class InventarioViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     init {
+        // Recupera las fotos guardadas en sesiones anteriores.
+        cargarFotosGuardadas()
+
         viewModelScope.launch {
             // Primera vez sin conexión: al menos hay datos de ejemplo para mostrar.
             if (repositorio.contarProductos() == 0) {
@@ -174,6 +190,8 @@ class InventarioViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             try {
                 repositorio.eliminarProductoEnServidor(codigo)
+                // Se borra la foto solo si el servidor aceptó la eliminación.
+                borrarFoto(codigo)
                 _mensaje.value = "Producto eliminado"
             } catch (e: CancellationException) {
                 throw e
@@ -213,7 +231,43 @@ class InventarioViewModel(application: Application) : AndroidViewModel(applicati
             "Error inesperado"
     }
 
+    // Lee los .jpg de la carpeta privada y los deja disponibles para la pantalla.
+    private fun cargarFotosGuardadas() {
+        viewModelScope.launch {
+            val guardadas = withContext(Dispatchers.IO) {
+                carpetaFotos
+                    .listFiles { archivo -> archivo.extension == "jpg" }
+                    ?.mapNotNull { archivo ->
+                        BitmapFactory.decodeFile(archivo.absolutePath)?.let { bitmap ->
+                            URLDecoder.decode(archivo.nameWithoutExtension, "UTF-8") to bitmap
+                        }
+                    }
+                    ?.toMap()
+                    ?: emptyMap()
+            }
+            // Si ya se tomó una foto nueva mientras cargaba, la de memoria manda.
+            _fotos.value = guardadas + _fotos.value
+        }
+    }
+
     fun guardarFoto(codigo: String, foto: Bitmap) {
         _fotos.value = _fotos.value + (codigo to foto)
+
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                carpetaFotos.mkdirs()
+                File(carpetaFotos, nombreArchivoFoto(codigo)).outputStream().use { salida ->
+                    foto.compress(Bitmap.CompressFormat.JPEG, 90, salida)
+                }
+            }
+        }
+    }
+
+    private fun borrarFoto(codigo: String) {
+        _fotos.value = _fotos.value - codigo
+
+        viewModelScope.launch(Dispatchers.IO) {
+            File(carpetaFotos, nombreArchivoFoto(codigo)).delete()
+        }
     }
 }
